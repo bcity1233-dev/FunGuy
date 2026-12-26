@@ -8,6 +8,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
 html,body{height:100%;overflow:hidden;background:#3a4a45;font-family:'Trebuchet MS',system-ui,sans-serif;color:#2b2118}
+#grain{position:fixed;inset:0;overflow:hidden;pointer-events:none}#grain i{position:absolute;left:-192px;top:-192px;right:-192px;bottom:-192px;opacity:var(--g,.15);background-size:192px 192px;animation:grain .48s steps(1) infinite}@keyframes grain{0%{transform:translate(0,0)}12%{transform:translate(71px,-113px)}25%{transform:translate(-137px,43px)}37%{transform:translate(23px,149px)}50%{transform:translate(-89px,-61px)}62%{transform:translate(163px,87px)}75%{transform:translate(-31px,-171px)}87%{transform:translate(117px,19px)}}
 canvas#world{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .chip{background:#fff6dd;border:3px solid #2b2118;border-radius:12px;padding:4px 9px;font-weight:700;font-size:13px}
 button,select{font-family:inherit;font-size:13px;font-weight:700;color:#2b2118;border:3px solid #2b2118;border-radius:10px;padding:6px 10px;background:#ffd24a;cursor:pointer}
@@ -101,11 +102,12 @@ body.menu #hud,body.menu #actions,body.menu #dot,body.menu #prompt,body.menu #st
 body.menu #hotbar{visibility:hidden}
 #bJump{display:none;position:fixed;right:185px;bottom:64px;width:66px;height:66px;padding:0;border-radius:50%;font-size:26px;line-height:1}#bJump small{display:block;font-size:11px}
 body.touch #bJump{display:block}#actions button,#hotbar button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#dread{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 40%,#2a0006e6 100%)}body.menu #dread{display:none}
+#tv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:1;image-rendering:pixelated}#grip{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);display:none;z-index:4;text-align:center;pointer-events:none;color:#fff;text-shadow:0 2px 4px #000;width:min(320px,80vw)}#grip b{display:block;font-size:26px;color:#ffdf4a}#grip div{height:14px;margin-top:6px;background:#000a;border:2px solid #fff;border-radius:8px;overflow:hidden}#grip i{display:block;height:100%;width:0;background:#ffdf4a}#grip .t,body.touch #grip .m{display:none}body.touch #grip .t{display:inline}
 </style>
 </head>
 <body>
 <canvas id="world"></canvas>
+<div id="grain" aria-hidden="true"><i></i></div>
 <div class="fx" id="blind"></div>
 <div class="fx" id="tint"></div>
 <div id="dot"></div>
@@ -114,7 +116,8 @@ body.touch #bJump{display:block}#actions button,#hotbar button{touch-action:none
 <div class="chip" id="toast"></div>
 <button id="gear" class="alt" title="Settings" aria-label="Settings">⚙️</button>
 <div id="stick"><div id="knob"></div></div>
-<div id="dread"></div>
+<canvas id="tv" width="384" height="216"></canvas>
+<div id="grip"><b>GET IT OFF!</b><span class="m">Click both mouse buttons, fast!</span><span class="t">Tap the screen, fast!</span><div><i id="gripBar"></i></div></div>
 <div id="hotbar"></div>
 <div id="actions"><button id="bJump" aria-label="Jump">⤒<small>Jump</small></button>
 <button id="bUse">Pick up / Talk (E)</button><button id="bBag" class="alt">Basket (Q)</button><button id="bInv" class="alt">Inventory (I)</button><button id="bPots" class="alt">Potions (P)</button><button id="bBook" class="alt">Mycobiary (F)</button><button id="bMed" style="display:none"></button><button id="bAtk" class="bad" style="display:none"></button><button id="bClimb" class="alt" style="display:none">Climb (C)</button>
@@ -125,7 +128,7 @@ body.touch #bJump{display:block}#actions button,#hotbar button{touch-action:none
 <p>Your car has broken down. Forage, identify, sell, and buy the parts to get home.</p>
 <div class="menu-buttons"><button id="bStart">Start</button><button id="bAgain" class="alt" style="display:none">Restart level</button><button id="bNew" class="alt" style="display:none">New game</button></div>
 <details><summary>How to play</summary>
-<p>Keep yourself fed: <b>hunger drains</b>, and only mushrooms (and boar) fill you up. The scoutmaster sells parts by his campfire, which is also the only place to cook. Hand him a mushroom: if it is edible he names it and pays. If it is not, stand back. A hooded stranger sometimes turns up, and he likes the nasty ones. <b>Something else hunts you.</b> It fears the fire, a swung or fired weapon, and a loud horn; you can outrun it if you sprint.</p>
+<p>Keep yourself fed: <b>hunger drains</b>, and only mushrooms (and boar) fill you up. The scoutmaster sells parts by his campfire, which is also the only place to cook. Hand him a mushroom: if it is edible he names it and pays. If it is not, stand back. A hooded stranger sometimes turns up, and he likes the nasty ones. <b>Something else is out here.</b> It cannot be killed. It dislikes being watched, and it keeps out of the firelight. If it clings to you, click both mouse buttons or tap the screen as fast as you can.</p>
 <p><b>Desktop:</b> WASD walk, Shift run, drag or click to look, E use, Space jump, left click or R attack, C climb, H med kit, I inventory, P potions, 1-9 hot-bar (bind items in the inventory), F mycobiary.<br><b>Phone:</b> left half walks (push far to run), right half looks.</p></details>
 <p class="warn"><b>Real life warning:</b> this is a game with simplified descriptions. Never use it to decide whether a wild mushroom is safe.</p>
 <div class="menu-buttons small"><button class="alt" id="bT2">Testing: level 2</button><button class="alt" id="bT3">Testing: level 3</button></div>
@@ -180,11 +183,17 @@ body.touch #bJump{display:block}#actions button,#hotbar button{touch-action:none
 <div class="row head"><h2>⚙️ Settings</h2><button class="alt" id="setClose">Close</button></div>
 <div class="row"><button id="setFull">Toggle fullscreen</button></div>
 <div class="row" id="gameRow"><button id="setLevel" class="alt">Restart level</button><button id="setNew" class="alt">New game</button><button id="setMenu" class="alt">Main menu</button></div>
+<h3>Graphics</h3>
+<p><b>Render resolution</b> <span id="resOut"></span></p><input type="range" id="setRes" min="30" max="100" step="5" style="width:100%">
+<p><b>Film grain</b> <span id="grainOut"></span></p><input type="range" id="setGrain" min="0" max="100" step="10" style="width:100%">
 <p><b>Field of view</b> <span id="fovOut"></span></p><input type="range" id="setFov" min="55" max="100" step="1" style="width:100%">
+<div class="row"><label><input type="checkbox" id="setRim"> Mushroom outlines</label></div>
+<div class="row"><label><input type="checkbox" id="setLow"> Faster graphics (shorter view, less undergrowth)</label></div>
+<div class="row"><label><input type="checkbox" id="setCalm"> Gentle screen effects (no tearing or jolts)</label></div>
+<h3>Controls and sound</h3>
 <p><b>Look sensitivity</b> <span id="senOut"></span></p><input type="range" id="setSen" min="0.4" max="2.5" step="0.1" style="width:100%">
 <p><b>Atmosphere volume</b> <span id="ambOut"></span></p><input type="range" id="setAmb" min="0" max="1.5" step="0.1" style="width:100%">
 <div class="row"><label><input type="checkbox" id="setSnd"> Sound</label></div>
-<div class="row"><label><input type="checkbox" id="setLow"> Faster graphics (shorter view, less undergrowth)</label></div>
 <p style="font-size:11px">Recordings from Minetest Game: footsteps by Mito551 (CC BY-SA 3.0), campfire by dobroide and Dynamicell (CC BY 3.0), filtered and trimmed. creativecommons.org/licenses</p>
 </div></div>
 
@@ -815,6 +824,30 @@ const shroomMat=lm({vertexColors:true,side:THREE.DoubleSide});
 const geoCache={};
 function makeShroom(s,variant=0,old=0){const k=s.id+variant+(old>0?'o':old<0?'y':'');
   return new THREE.Mesh(geoCache[k]||(geoCache[k]=old>0?ageGeo(buildGeo(s,variant),s):old<0?buildGeo({...s,sh:s.sh==='bell'?'bell':'convex',cm:[s.cm[0]*.55,s.cm[1]*.62]},variant,YOUNG):buildGeo(s,variant)),shroomMat)}
+/* ---- outlines on wild mushrooms ----
+   A coarse copy of the shape is drawn eight times, nudged a pixel or so each way and set back behind the mushroom,
+   so only a rim shows. Trunks, rocks and rises still hide it. */
+const rimMat=new THREE.ShaderMaterial({uniforms:{uPx:{value:new THREE.Vector2(.003,.005)},uCol:{value:new THREE.Color('#000000')}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  vertexShader:`uniform vec2 uPx;attribute vec3 off;varying float vA;
+  void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float d=length(mv.xyz);mv.xyz*=1.+off.z*length(modelMatrix[0].xyz)/d;
+    vec4 p=projectionMatrix*mv;p.xy+=off.xy*uPx*p.w;gl_Position=p;vA=smoothstep(1.2,4.,d)*(1.-smoothstep(20.,28.,d));}`,
+  fragmentShader:`uniform vec3 uCol;varying float vA;void main(){gl_FragColor=vec4(uCol,.38*vA);}`});
+const rimCache=new Map();
+function rimGeo(src){
+  let byQ=rimCache.get(src);if(!byQ)rimCache.set(src,byQ={});let g=byQ[LOW?1:0];if(g)return g;
+  src.computeBoundingBox();const bb=src.boundingBox,size=bb.getSize(new THREE.Vector3()),cell=Math.max(size.x,size.y,size.z)/(LOW?22:30)||.01;
+  const pos=src.attributes.position,ix=src.index,ids=new Map(),sum=[],of=new Int32Array(pos.count);
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),k=Math.round((x-bb.min.x)/cell)+80*(Math.round((y-bb.min.y)/cell)+80*Math.round((z-bb.min.z)/cell));
+    let id=ids.get(k);if(id===undefined){id=sum.length;ids.set(k,id);sum.push([0,0,0,0])}const s=sum[id];s[0]+=x;s[1]+=y;s[2]+=z;s[3]++;of[i]=id}
+  const tri=[],had=new Set(),n=ix?ix.count:pos.count,N=sum.length;
+  for(let i=0;i<n;i+=3){const a=of[ix?ix.getX(i):i],b=of[ix?ix.getX(i+1):i+1],c=of[ix?ix.getX(i+2):i+2];if(a===b||b===c||a===c)continue;
+    const lo=Math.min(a,b,c),hi=Math.max(a,b,c),k=(lo*N+(a+b+c-lo-hi))*N+hi;if(had.has(k))continue;had.add(k);tri.push(a,b,c)}
+  g=new THREE.InstancedBufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(sum.flatMap(s=>[s[0]/s[3],s[1]/s[3],s[2]/s[3]]),3));g.setIndex(tri);
+  const push=Math.max(size.x,size.z)*.9+cell,off=[],ways=LOW?4:8;for(let i=0;i<ways;i++){const a=(i+(LOW?.5:0))*Math.PI*2/ways,r=LOW?1.2:1;off.push(Math.cos(a)*r,Math.sin(a)*r,push)}
+  g.setAttribute('off',new THREE.InstancedBufferAttribute(new Float32Array(off),3));g.instanceCount=ways;g.computeBoundingSphere();
+  byQ[LOW?1:0]=g;return g;
+}
 
 /* ================= terrain ================= */
 const R=200,CAMP=14,CH=32,VIEW=62;
@@ -845,11 +878,13 @@ const habitat=(x,z)=>{const w=biome(x,z),i=w.indexOf(Math.max(...w));return'gcdb
 const PHONE=matchMedia('(pointer:coarse)').matches;
 let LOW=PHONE;try{const g=JSON.parse(localStorage.getItem('shroomCfg')||'{}').gfx;if(g)LOW=g==='low'}catch(_){}
 const renderer=new THREE.WebGLRenderer({canvas:$('world'),antialias:!LOW,powerPreference:'high-performance'});
-const sharpness=()=>Math.min(devicePixelRatio,LOW?1:1.5);
+const RES_DEFAULT=PHONE?50:75;
+let resPct=RES_DEFAULT;try{const r=JSON.parse(localStorage.getItem('shroomCfg')||'{}').res;if(r>=30&&r<=100)resPct=r}catch(_){}
+const sharpness=()=>Math.min(devicePixelRatio,1.5)*resPct/100;
 renderer.setPixelRatio(sharpness());
 const scene=new THREE.Scene(),SKY='#4a5d55';scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,10,VIEW);
 const camera=new THREE.PerspectiveCamera(70,1,.04,110);camera.rotation.order='YXZ';
-function resize(){renderer.setSize(innerWidth,innerHeight,false);TORCH.uRes.value.set(renderer.domElement.width,renderer.domElement.height);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);{const k=Math.max(1.1,1/renderer.getPixelRatio())*2;rimMat.uniforms.uPx.value.set(k/innerWidth,k/innerHeight)}TORCH.uRes.value.set(renderer.domElement.width,renderer.domElement.height);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 const hemi=new THREE.HemisphereLight('#c5d6cf','#2e2a1c',.85);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#ffe2a8',.42);sun.position.set(6,12,3);scene.add(sun);
@@ -1162,7 +1197,7 @@ add(hood,cyl(.22,.52,1.6),'#16131c',0,.8);add(hood,ball(.27),'#16131c',0,1.75);a
 add(hood,ball(.17),'#050407',0,1.72,.13);[-.06,.06].forEach(x=>add(hood,ball(.022),new THREE.MeshBasicMaterial({color:'#b6ff5a'}),x,1.74,.29));
 
 /* ================= wild mushrooms ================= */
-const wild=[],WORLD=1.6; /* small size boost so they are findable */
+const wild=[],WORLD=1.82; /* small size boost so they are findable */
 function randomSpecies(){const list=levelSpecies();let r=Math.random()*list.reduce((a,s)=>a+L.w[s.id],0);for(const s of list){r-=L.w[s.id];if(r<=0)return s}return list[0]}
 function spawn(forced,only){
   for(let tries=0;tries<30;tries++){
@@ -1183,8 +1218,8 @@ function spawn(forced,only){
 /* meshes are only made for mushrooms close enough to see */
 function showWild(w){
   const near=Math.hypot(w.x-me.x,w.z-me.z)<(LOW?20:28);
-  if(near&&!w.m){w.m=makeShroom(spec(w.s),w.vr,w.old);w.m.scale.setScalar(WORLD*w.k);w.m.position.set(w.x,w.y,w.z);w.m.rotation.y=w.ry;scene.add(w.m)}
-  if(w.m)w.m.visible=near;
+  if(near&&!w.m){w.m=makeShroom(spec(w.s),w.vr,w.old);w.m.scale.setScalar(WORLD*w.k);w.m.position.set(w.x,w.y,w.z);w.m.rotation.y=w.ry;w.rim=new THREE.Mesh(rimGeo(w.m.geometry),rimMat);w.m.add(w.rim);scene.add(w.m)}
+  if(w.m){w.m.visible=near;if(w.rim)w.rim.visible=cfg.rim!==false}
 }
 
 /* ================= the edge of the world: natural hazards, no invisible wall ================= */
@@ -1242,7 +1277,7 @@ function clearWorld(){
   mobs.forEach(m=>scene.remove(m.g));mobs.length=0;fallen.forEach(f=>scene.remove(f.pivot,f.stump));fallen.length=0;hood.visible=false;hoodT=rnd(45,90);swept=0;resetLurk();clearSnakes();clearCop();fling=null;st.gone=st.gone||{};clearLoot();clearHut();
 }
 function buildWorld(n){
-  clearWorld();level=n;L=LV[n];st.level=n;seed=rnd(0,200);climbed=null;
+  level=n;clearWorld();L=LV[n];st.level=n;seed=rnd(0,200);climbed=null;
   for(let i=0;i<170;i++){const a=rnd(0,6.283),r=Math.sqrt(rnd(.01,1))*(R-6),h=[Math.cos(a)*r,Math.sin(a)*r,rnd(2,4.5),rnd(.7,1.5)],k=Math.floor(h[0]/8)+','+Math.floor(h[1]/8);(holes[k]=holes[k]||[]).push(h)}
   scene.background.set(L.sky);scene.fog.color.set(L.sky);scene.fog.near=L.fog[0];scene.fog.far=L.fog[1];
   hemi.intensity=L.hemi;sun.intensity=L.sun;TORCH.uTorch.value=L.torch;groundMat.uniforms.tint.value.set(...L.tint);
@@ -1574,8 +1609,8 @@ function attack(){
   const gun=w==='gun';if(gun&&st.ammo<1){tone(900,700,.05);toast('Click. No bullets.');atkCd=.4;return}if(gun)st.ammo--;atkCd=gun?2.5:w==='axe'?1.5:.8;swing=w==='axe'?.45:.3;
   if(gun){tone(400,40,.25,'sawtooth',.25);tone(90,30,.4,'square',.2)}else tone(500,200,.12,'triangle',.1);
   const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw);let best=null,bd=gun?36:3.3;
-  if(lurk.g.visible&&lurk.state!=='flee'){const dx=lurk.x-me.x,dz=lurk.z-me.z,d=Math.hypot(dx,dz),off=Math.acos(clamp((dx*fx+dz*fz)/(d||1),-1,1));
-    if(d<bd&&off<(gun?Math.atan2(.6,d)+.03:.85)&&(!gun||clearLine(me.x,me.z,lurk.x,lurk.z))){lurkFlee(gun?'It shrieks and bolts into the dark.':'You catch it across the face. It scrambles off.',gun?40:10);return}}
+  if(lurk.g.visible&&!['flee','leap','cling'].includes(lurk.state)){const dx=lurk.x-me.x,dz=lurk.z-me.z,d=Math.hypot(dx,dz),off=Math.acos(clamp((dx*fx+dz*fz)/(d||1),-1,1));
+    if(d<bd&&off<(gun?Math.atan2(.6,d)+.03:.85)&&(!gun||clearLine(me.x,me.z,lurk.x,lurk.z))){lurkHit(gun?'It shrieks and bolts into the dark.':'You catch it across the face. It scrambles off.',gun?40:10);return}}
   for(const m of mobs){if(m.dead||m.off>0||m.slain)continue;const dx=m.x-me.x,dz=m.z-me.z,d=Math.hypot(dx,dz);
     const off=Math.acos(clamp((dx*fx+dz*fz)/(d||1),-1,1)),lim=gun?Math.atan2(.8,d)+.02:.75;
     if(d<bd&&off<lim&&(!gun||clearLine(me.x,me.z,m.x,m.z))){best=m;bd=d}}
@@ -2213,17 +2248,19 @@ function copTick(dt){
   else{g.rotation.set(0,Math.PI,0);sit(1);cop.y=H(cop.x,cop.z)}
   g.position.set(cop.x,cop.y,cop.z);
 }
+/* the item's value (meat: at least $35), times how many times you have now been caught; what you cannot pay, you owe */
 function bust(value,why){
-  const fine=Math.min(st.money,Math.max(50,value*3));st.money-=fine;sfx.sad();
-  panel('');toast(cop.state?'👮 "Again?!" You are fined $'+fine+'.':'🚨 "'+why+'" Something is falling from the sky. You are fined $'+fine+'.',6000);copArrive();hud();
+  const n=st.busts=(st.busts||0)+1,fine=value*n;st.money-=fine;sfx.sad();
+  const owe=st.money<0?' You owe $'+-st.money+'.':'';
+  panel('');toast((n>1?'👮 "Again?! That makes '+n+'."':'🚨 "'+why+'" Something is falling from the sky.')+' You are fined $'+fine+'.'+owe,7000);copArrive();hud();
 }
 /* high with the scoutmaster, low with everybody else; true means you were caught and the goods are gone */
 const COPRISK={scout:.55,other:.15};
 function caughtShroom(m,risk){if(!spec(m.s).prot||Math.random()>=risk)return false;st.known[m.s]=1;bust(worth(m),'That one is PROTECTED.');return true}
-function caughtMeat(price,risk){if(Math.random()>=risk)return false;bust(price,'That is POACHED meat.');return true}
+function caughtMeat(price,risk){if(Math.random()>=risk)return false;bust(Math.max(35,price),'That is POACHED meat.');return true}
 
 /* ================= state ================= */
-const fresh=()=>({level:1,parts:[],gear:{},weapon:'spear',food:100,hp:100,meat:0,eggs:0,gone:{},money:0,map:false,tracker:false,cap:6,speed:3.4,anti:0,med:0,ammo:0,curse:0,shut:0,pots:{},fx:{},perks:{},probe:false,hot:Array(9).fill(null),probeCd:0,horn:false,witchSeen:false,angry:false,hoodDead:false,poachWarned:false,poison:false,basket:[],known:{}});
+const fresh=()=>({level:1,parts:[],gear:{},weapon:'spear',food:100,hp:100,meat:0,eggs:0,gone:{},money:0,map:false,tracker:false,memory:false,cap:6,speed:3.4,anti:0,med:0,ammo:0,curse:0,shut:0,pots:{},fx:{},perks:{},probe:false,hot:Array(9).fill(null),probeCd:0,horn:false,witchSeen:false,angry:false,hoodDead:false,poachWarned:false,busts:0,poison:false,basket:[],known:{}});
 const st=fresh();
 const me={x:0,z:2,y:1.6,yaw:0,pitch:-.25};
 let held=null,sel=0,playing=false,toastT,debuff={},runT=0;
@@ -2231,7 +2268,7 @@ const HABIT={g:'open grassland',c:'conifer forest',d:'broadleaf forest',b:'birch
 function toast(t,ms=3500){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',ms)}
 function hud(){
   $('hp').textContent=(st.poison?'☠️ ':'❤️ ')+Math.ceil(st.hp)+(maxHp()>100?'/'+maxHp():'');$('hp').style.background=st.poison?'#b7e36a':'';
-  $('money').textContent='💰 $'+st.money;$('bag').textContent='🧺 '+st.basket.length+'/'+st.cap+(st.meat?' 🥩'+st.meat:'')+(st.eggs?' 🥚'+st.eggs:'');
+  $('money').textContent='💰 '+(st.money<0?'-$'+-st.money:'$'+st.money);$('bag').textContent='🧺 '+st.basket.length+'/'+st.cap+(st.meat?' 🥩'+st.meat:'')+(st.eggs?' 🥚'+st.eggs:'');
   $('goal').textContent=level===3?(st.parts.includes(0)?'🏕 Now buy a flare gun':'🏕 Save for a campsite'):'🚗 Level '+level+': '+st.parts.length+'/3 parts';
   $('food').textContent='🍖 '+Math.ceil(st.food);$('food').style.background=st.food<20?'#ff8a70':'';
   const w=weapon();$('bAtk').style.display=w?'':'none';$('bAtk').textContent=(w==='gun'?'Shoot ['+st.ammo+']':w==='axe'?'Chop':'Stab')+' (R)';
@@ -2244,16 +2281,22 @@ const known=m=>!!st.known[m.s];
 const nameOf=m=>known(m)?spec(m.s).n:m.label?spec(m.label).n+' (?)':'Unidentified mushroom';
 
 /* ================= settings (kept in this browser) ================= */
-const cfg={fov:70,sen:1,snd:true,amb:1};
+const cfg={fov:70,sen:1,snd:true,amb:1,grain:50,rim:true};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('shroomCfg')||'{}'))}catch(_){}
-function applyCfg(){$('setFov').value=cfg.fov;$('setSen').value=cfg.sen;$('setSnd').checked=cfg.snd;$('setLow').checked=LOW;$('setAmb').value=cfg.amb;$('ambOut').textContent=Math.round(cfg.amb*100)+'%';$('fovOut').textContent=cfg.fov+'°';$('senOut').textContent='×'+cfg.sen;camera.fov=cfg.fov;camera.updateProjectionMatrix();try{localStorage.setItem('shroomCfg',JSON.stringify(cfg))}catch(_){}}
+function applyCfg(){$('setFov').value=cfg.fov;$('setSen').value=cfg.sen;$('setSnd').checked=cfg.snd;$('setCalm').checked=!!cfg.calm;$('setLow').checked=LOW;$('setRim').checked=cfg.rim!==false;$('setRes').value=resPct;$('resOut').textContent=resPct+'%';$('setGrain').value=cfg.grain;$('grainOut').textContent=cfg.grain?cfg.grain+'%':'off';$('grain').style.display=cfg.grain?'block':'none';$('grain').style.setProperty('--g',cfg.grain/100*.18);$('setAmb').value=cfg.amb;$('ambOut').textContent=Math.round(cfg.amb*100)+'%';$('fovOut').textContent=cfg.fov+'°';$('senOut').textContent='×'+cfg.sen;camera.fov=cfg.fov;camera.updateProjectionMatrix();try{localStorage.setItem('shroomCfg',JSON.stringify(cfg))}catch(_){}}
+{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),im=g.createImageData(128,128);
+  for(let i=0;i<im.data.length;i+=4){const v=Math.random()-.5;im.data[i]=im.data[i+1]=im.data[i+2]=v>0?255:0;im.data[i+3]=Math.min(255,Math.pow(Math.abs(v)*2,1.4)*255)}
+  g.putImageData(im,0,0);$('grain').firstChild.style.backgroundImage='url('+c.toDataURL()+')'}
 applyCfg();
-$('setFov').oninput=e=>{cfg.fov=+e.target.value;applyCfg()};$('setSen').oninput=e=>{cfg.sen=+e.target.value;applyCfg()};$('setSnd').onchange=e=>{cfg.snd=e.target.checked;applyCfg()};
+$('setFov').oninput=e=>{cfg.fov=+e.target.value;applyCfg()};$('setSen').oninput=e=>{cfg.sen=+e.target.value;applyCfg()};$('setCalm').onchange=e=>{cfg.calm=e.target.checked;applyCfg()};$('setSnd').onchange=e=>{cfg.snd=e.target.checked;applyCfg()};
 $('setLow').onchange=e=>{
   LOW=e.target.checked;cfg.gfx=LOW?'low':'high';applyCfg();renderer.setPixelRatio(sharpness());resize();
   for(const k in chunks){const g=chunks[k].group;scene.remove(g);g.children.forEach(m=>{m.geometry.dispose();if(m.isInstancedMesh)m.dispose()});delete chunks[k]}
-  weatherTick(0);stream(99);
+  weatherTick(0);stream(99);wild.forEach(w=>{if(w.m){scene.remove(w.m);w.m=null}showWild(w)});
 };
+$('setRes').oninput=e=>{resPct=cfg.res=+e.target.value;applyCfg();renderer.setPixelRatio(sharpness());resize()};
+$('setRim').onchange=e=>{cfg.rim=e.target.checked;applyCfg();wild.forEach(showWild)};
+$('setGrain').oninput=e=>{cfg.grain=+e.target.value;applyCfg()};
 $('setAmb').oninput=e=>{cfg.amb=+e.target.value;applyCfg()};
 $('setFull').onclick=()=>{
   const d=document,el=d.documentElement,no=()=>toast('This browser or preview does not allow fullscreen here.');
@@ -2476,7 +2519,7 @@ function drawMap(){
       const w=biome(x,z);b.fillStyle=r>EDGE?{cliff:'#5b5048',swamp:'#55603a',brambles:'#6d3f4a',stream:'#3f7fa8'}[hazardAt(x,z)]:cols[w.indexOf(Math.max(...w))];b.fillRect(i*cell,j*cell,cell+1,cell+1)}
     b.fillStyle='#2b211888';for(const t of trees)if(hash(t.x,t.z)<.3&&Math.hypot(t.x,t.z)<EDGE){b.beginPath();b.arc(px(t.x),px(t.z),1.5,0,7);b.fill()}}
   g.drawImage(mapBase,0,0);g.textAlign='center';g.textBaseline='middle';g.font='22px sans-serif';
-  g.fillText('🔥',px(FIRE.x),px(FIRE.z));if(hut&&st.witchSeen)drawCauldron(g,px(hut.x),px(hut.z));
+  g.fillText('🔥',px(FIRE.x),px(FIRE.z));if(hut&&st.memory)drawCauldron(g,px(hut.x),px(hut.z));
   if(st.tracker&&hood.visible){g.save();g.font='bold 26px sans-serif';g.lineWidth=4;g.strokeStyle='#fff';g.fillStyle='#c01616';g.strokeText('$',px(hood.position.x),px(hood.position.z));g.fillText('$',px(hood.position.x),px(hood.position.z));g.restore()}
   g.save();g.translate(px(me.x),px(me.z));g.rotate(-me.yaw);g.fillStyle='#fff';g.strokeStyle='#16110c';g.lineWidth=2.5;g.beginPath();g.moveTo(0,-13);g.lineTo(8,9);g.lineTo(0,4);g.lineTo(-8,9);g.closePath();g.fill();g.stroke();g.restore();
   g.fillStyle='#16110c';g.font='bold 18px sans-serif';g.fillText('N',W/2,14);
@@ -2527,7 +2570,7 @@ function drawBasket(){
 }
 /* story screens between levels */
 function story(title,text,label,fn){$('sTitle').textContent=title;$('sText').textContent=text;$('sGo').textContent=label;$('sGo').onclick=()=>{fn();hud()};panel('story')}
-function go(n){$('toast').style.display='none';stamina=100;winded=false;st.parts=[];st.angry=false;st.hoodDead=false;if(n===3){st.basket=[];st.meat=0;st.eggs=0}st.gone={};st.poachWarned=false;st.map=false;debuff={};st.poison=false;st.food=Math.max(st.food,80);st.fx={};st.shut=0;st.witchSeen=false;st.hp=Math.min(st.hp,maxHp());buildWorld(n);snapshot();panel('')}
+function go(n){$('toast').style.display='none';stamina=100;winded=false;st.parts=[];st.angry=false;st.hoodDead=false;if(n===3){st.basket=[];st.meat=0;st.eggs=0}st.gone={};st.poachWarned=false;st.map=false;st.memory=false;debuff={};st.poison=false;st.food=Math.max(st.food,80);st.fx={};st.shut=0;st.witchSeen=false;st.hp=Math.min(st.hp,maxHp());buildWorld(n);snapshot();panel('')}
 function part(i){
   st.parts.push(i);drawCamp();
   if(st.parts.length<L.parts.length){toast(level===3?'Camp is up. Nobody swings an axe near a warm fire.':'Fitted. The car looks slightly less dead.');return}
@@ -2640,6 +2683,7 @@ addEventListener('keydown',e=>{
   if(!playing||e.repeat)return;
   if(e.target.tagName==='SELECT'&&e.code!=='Escape')return;
   if(shown('story'))return;
+  if(lurk.state==='cling'&&!open()&&e.code!=='Escape')return;
   if(shown('settings')){if(e.code==='Escape')$('setClose').onclick();return}
   if(shown('inspect')){const n=slotKey(e);if(n>=0&&st.hot[n]==='probe')probe();if(e.code==='Escape')held.from==='basket'?$('iStash').click():$('iBack').click();return}
   if(e.code==='Escape'){panel('');return}
@@ -2687,7 +2731,7 @@ document.querySelectorAll('.close').forEach(b=>b.onclick=()=>panel(''));
 document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>b.blur()));
 function start(){if(!begun){begun=true;snapshot()}playing=true;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();audioInit()}catch(_){}panel('')}
 $('bStart').onclick=start;
-/* test jumps always include the witch, marked on a map */
+/* test jumps always include the witch */
 const testLevel=n=>{Object.assign(st,fresh(),{money:n===2?600:400,gear:n===3?{climb:1,spear:1}:{}});begun=true;forceHut=true;start();go(n);st.map=true;st.witchSeen=true;snapshot();hud()};
 $('bT2').onclick=()=>testLevel(2);$('bT3').onclick=()=>testLevel(3);
 sure($('bNew'),newGame);sure($('bAgain'),restartLevel);sure($('setNew'),newGame);sure($('setLevel'),restartLevel);$('setMenu').onclick=openMenu;
@@ -2716,6 +2760,7 @@ function step(dt,now){
     if(st.poison){hurt(dt*(st.poison===3?1.2:st.poison===2?.5:.8)*(st.perks.cauli?.5:1));if(st.poison===2&&(st.pt-=dt)<=0){st.poison=false;toast('The worst of the poisoning has passed.');hud()}};
   }
   if(debuff.slow)speed*=.45;
+  if(lurk.state==='cling')speed=0;
   if(debuff.paralysis%4>2){speed=0}
   if(debuff.nausea){roll=Math.sin(now/520)*.13;sway=Math.sin(now/800)*.08;camera.fov=cfg.fov+Math.sin(now/650)*9}else camera.fov=cfg.fov;
   camera.updateProjectionMatrix();
@@ -2747,24 +2792,25 @@ function step(dt,now){
   if(hood.visible)hood.rotation.y=Math.atan2(me.x-hood.position.x,me.z-hood.position.z);
   if((hudT-=dt)<0){hudT=.1;hud();
     const arrow=(x,z)=>{const a=Math.atan2(x-me.x,z-me.z)-me.yaw+Math.PI;return['↑','↖','←','↙','↓','↘','→','↗'][((Math.round(a/(Math.PI/4))%8)+8)%8]+' '+Math.round(Math.hypot(x-me.x,z-me.z))+' m'};
-    $('compass').innerHTML='🧭 '+heading()+(st.map?'&ensp;🔥 '+arrow(FIRE.x,FIRE.z):'')+(st.map&&hut&&st.witchSeen?'&ensp;'+CAULDRON+' '+arrow(hut.x,hut.z):'')+(st.tracker&&hood.visible?'&ensp;<b style="color:#c01616;font-size:1.2em">$</b> '+arrow(hood.position.x,hood.position.z):'');
+    $('compass').innerHTML='🧭 '+heading()+(st.map?'&ensp;🔥 '+arrow(FIRE.x,FIRE.z):'')+(st.memory&&hut?'&ensp;'+CAULDRON+' '+arrow(hut.x,hut.z):'')+(st.tracker&&hood.visible?'&ensp;<b style="color:#c01616;font-size:1.2em">$</b> '+arrow(hood.position.x,hood.position.z):'');
     stream(1);
     for(const w of wild)showWild(w);
   }
   hawkTick(dt,now);
   lurk.g.visible=lurk.state!=='wait'&&!document.body.classList.contains('menu');
-  {const k=dreadNow();$('dread').style.opacity=k?k*(.75+.25*Math.sin(now/(140+260*(1-k)))):0}
-  const p=$('prompt'),txt=paused?'':climbed?'C: climb down':atHood()?'E: deal with '+BUY[visitor].name:carcass()?'E: butcher the '+BEAST[carcass().type].n:deadJack()?'E: take his axe':atLean()?'E: trade with the leaning scout':nestHere()?'E: steal the eggs':atStall()?'E: talk to the scoutmaster':atWitch()?'E: visit the witch':nearLoot()?'E: search the '+nearLoot().n:nearest()?'E: pick up mushroom':st.gear.climb&&level>1&&nearTree()?'C: climb':'';
+  lurkCling();if(lurk.state==='cling')weapons.visible=false;else weapons.visible=true;
+  const p=$('prompt'),txt=paused?'':climbed?'C: climb down':atHood()?'E: deal with '+BUY[visitor].name:carcass()?'E: butcher the '+BEAST[carcass().type].n:deadJack()?'E: take his axe':atLean()?'E: trade with the leaning scout':nestHere()?'E: steal the eggs':atStall()?'E: talk to the scoutmaster':atWitch()?'E: visit the witch':nearLoot()?'E: search the '+nearLoot().n:st.gear.climb&&level>1&&nearTree()?'C: climb':'';
   p.style.display=txt?'block':'none';p.textContent=txt;
 }
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(!playing){animateFire(now);menuFrame(now);return}
+  if(!playing){animateFire(now);menuFrame(now);lurkFx(0,true);return}
   if(menuSaved)leaveMenu();
   step(dt,now);animateFire(now);
   if(lensS)lensV.draw();else if(shown('inspect'))iV.draw();else if(shown('basketPanel')&&st.basket.length){if(!bV.drag)bV.ry+=dt*.6;bV.draw()}
   if(!open())renderer.render(scene,camera);
+  lurkFx(dt);
 }
 
 /* ================= potions and lasting gifts ================= */
@@ -2826,7 +2872,7 @@ function hornCall(vol,far){if(!ac||!master||!cfg.snd)return;hornBlast(0,370,.2,v
 function honk(){
   if(!playing||open()||!st.horn)return;
   hornCall(.3);
-  if(lurk.g.visible&&Math.hypot(lurk.x-me.x,lurk.z-me.z)<14)lurkFlee('It cannot bear the horn. It flees, clutching its ears.',15);
+  if(lurk.g.visible&&lurk.state!=='cling'&&Math.hypot(lurk.x-me.x,lurk.z-me.z)<14)lurkHit('It cannot bear the horn. It flees, clutching its ears.',15);
 }
 function probe(){
   if(!held||!st.probe||st.probeCd>0||known(held))return;
@@ -2941,6 +2987,8 @@ const WITCHMEAT=10;
 const halfPay=m=>Math.floor(worth(m)/2);
 function drawWitch(){
   const shop=$('wShop');shop.innerHTML='';
+  {const row=document.createElement('div');row.className='potRow';row.innerHTML='<div><b>Memory potion</b>'+(st.memory?' · drunk':'')+'<br><small>"I will not be drawn on any map, dearie. But you will remember the way." Your compass keeps pointing here, on this level.</small></div>';
+    const b=document.createElement('button');b.textContent=st.memory?'✔':'$40';b.disabled=st.memory||st.money<40;b.onclick=()=>{st.money-=40;st.memory=true;sfx.cash();toast('The path to the hut settles into your head.',4000);hud();drawWitch()};row.appendChild(b);shop.appendChild(row)}
   for(const[id,p]of Object.entries(POTS)){const row=document.createElement('div');row.className='potRow';row.innerHTML=`<div><b>${p.n}</b>${st.pots[id]?' · you have '+st.pots[id]:''}<br><small>${p.d}</small></div>`;
     const b=document.createElement('button');b.textContent='$'+p.price;b.disabled=st.money<p.price;b.onclick=()=>{st.money-=p.price;addPot(id);sfx.cash();hud();drawWitch()};row.appendChild(b);shop.appendChild(row)}
   const list=$('wBasket');list.innerHTML=st.basket.length?'':'<p>Your basket is empty.</p>';
@@ -3015,7 +3063,8 @@ const ITEMS={
   horn:{i:'📯',n:'Horn',d:'It honks.',have:()=>st.horn,use:()=>honk(),verb:'Honk'},
   map:{i:'🗺️',n:'Map',d:'Shows the way back to camp.',have:()=>st.map,use:()=>panel('mapPanel'),verb:'Look'},
   probe:{i:'🛸',n:'Field probe',d:'Use while inspecting a mushroom. Recharges for a minute.',have:()=>st.probe,use:()=>toast(st.probeCd>0?'The probe is recharging: '+Math.ceil(st.probeCd)+'s.':'Pick up a mushroom first, then probe it.')},
-  tracker:{i:'📡',n:'Tracking device',d:'Always on: it points to the current buyer.',have:()=>st.tracker}
+  tracker:{i:'📡',n:'Tracking device',d:'Always on: it points to the current buyer.',have:()=>st.tracker},
+  memory:{i:'🧠',n:'Memory of the hut',d:'Always on: your compass points to the witch.',have:()=>st.memory}
 };
 for(const[id,p]of Object.entries(POTS))Object.assign(ITEMS[id],{n:p.n,d:p.d+' Lasts until you leave this forest.',have:()=>st.pots[id]||0,use:()=>drink(id),verb:'Drink'});
 function hold(w){st.weapon=w;sfx.pop();toast('You ready the '+WNAME[w]+'.',1500);hud()}
@@ -3072,6 +3121,7 @@ const lurk={g:new THREE.Group(),state:'wait',t:100,visits:0,age:0,limbs:[],head:
 {
   const SKIN=mot('#a7a592','#6f7262',13,.35,.65),DEEP='#55584a',SPINE=mot('#3a3128','#8a7a5c',40),TIP='#d8cda8',NAIL='#201a14';
   const quill=(S,base,dir,len)=>{S.cone(.017,len,SPINE,base,dir,5);const d=new THREE.Vector3(...dir).normalize();S.cone(.0062,len*.3,TIP,[base[0]+d.x*len*.72,base[1]+d.y*len*.72,base[2]+d.z*len*.72],dir,5)};
+  const HIP=new THREE.Vector3(0,.54,-.32),rig=lurk.rig=new THREE.Group(),inner=new THREE.Group();lurk.g.add(rig);rig.add(inner);rig.position.copy(HIP);inner.position.copy(HIP).negate();lurk.hip=HIP;
   const B=sculpt();
   /* a starved, arched body: spine knobs, ribs, hollow belly */
   const spine=[[0,.5,-.34],[0,.72,-.26],[0,.82,-.06],[0,.8,.14],[0,.72,.28]];
@@ -3082,9 +3132,9 @@ const lurk={g:new THREE.Group(),state:'wait',t:100,visits:0,age:0,limbs:[],head:
     for(const s of[-1,1]){const n=2+(t>.3&&t<.85?2:0);for(let j=0;j<n;j++)quill(B,[(.035+j*.035)*s,p.y+up-.015-j*.03,p.z+(hash(i,j)-.5)*.05],[s*(.35+j*.28),1-j*.14,-.5-hash(j,i)*.4],.09+hash(i*3,j+s)*.15)}}
   for(const s of[-1,1]){B.ball(.075,SKIN,[.17*s,.79,.14]);B.ball(.065,SKIN,[.11*s,.55,-.32]);for(let j=0;j<5;j++)quill(B,[.19*s,.82,.14-j*.03],[s,.9-j*.12,-.2-j*.2],.14+hash(j,s+2)*.12)}
   B.tube([[0,.73,.26],[0,.68,.37],[0,.66,.43]],[.065,.052,.06],SKIN,12);
-  B.build(lurk.g);
+  B.build(inner);
   /* the head, with its face the wrong way up: mouth at the brow, eyes where a chin belongs */
-  const head=lurk.head=new THREE.Group();head.position.set(0,.68,.52);lurk.g.add(head);
+  const head=lurk.head=new THREE.Group();head.position.set(0,.68,.52);inner.add(head);
   const F=sculpt();
   F.lump(.18,SKIN,[0,0,0],[1,1.12,.95],.035,8,32,24);
   F.tube([[-.13,.075,.11],[-.07,.105,.158],[0,.115,.17],[.07,.105,.158],[.13,.075,.11]],[.01,.034,.04,.034,.01],'#12070a',12,20);
@@ -3093,7 +3143,7 @@ const lurk={g:new THREE.Group(),state:'wait',t:100,visits:0,age:0,limbs:[],head:
   for(let i=0;i<13;i++){const u=(i-6)/6,x=u*.112,z=.212-u*u*.062;F.cone(.0085,.035+hash(i,2)*.026,'#f0e8b8',[x,.079-u*u*.008,z],[u*.15,1,.05],5);F.cone(.0075,.03+hash(i,5)*.022,'#e0d49c',[x*.94,.153-u*u*.055,z-.008],[u*.1,-1,.08],5)}
   /* nose: nostrils uppermost */
   F.tube([[0,-.062,.162],[0,-.02,.195],[0,.022,.205]],[.012,.02,.032],SKIN,10);for(const s of[-1,1])F.ball(.011,'#140c08',[.016*s,.047,.212],[.8,1.1,.6]);
-  for(const s of[-1,1]){F.ball(.06,'#2a2620',[.078*s,-.07,.132],[1,.95,.6]);F.glow(.05,'#e8f0c0',[.079*s,-.07,.144],[1,.92,.62]);F.glow(.011,'#100c04',[.074*s,-.064,.178],[.8,1.3,.5]);
+  for(const s of[-1,1]){F.ball(.06,'#2a2620',[.078*s,-.07,.132],[1,.95,.6]);F.glow(.05,'#eaff5a',[.079*s,-.07,.144],[1,.92,.62]);F.glow(.011,'#100c04',[.074*s,-.064,.178],[.8,1.3,.5]);
     F.add(new THREE.SphereGeometry(.057,16,8,0,TAU,Math.PI*.7,Math.PI*.3),SKIN,{p:[.079*s,-.07,.144],r:[-.25,0,0]});
     /* brows sit underneath */
     F.tube([[.025*s,-.125,.156],[.085*s,-.145,.15],[.142*s,-.11,.096]],[.009,.017,.007],SKIN,8);
@@ -3103,9 +3153,13 @@ const lurk={g:new THREE.Group(),state:'wait',t:100,visits:0,age:0,limbs:[],head:
   for(let i=0;i<46;i++){const x=(hash(i,3)-.5)*.2,z=.02+hash(i,4)*.11,l=.14+hash(i,5)*.2;F.tube([[x,-.165,z],[x*1.3,-.17-l*.5,z+.035],[x*1.2+(hash(i,6)-.5)*.06,-.17-l,z+.02]],[.0045,.0032,.0008],'#2a241c',4,6)}
   for(let i=0;i<22;i++){const a=hash(i,7)*TAU,r=hash(i,8)*.11;quill(F,[Math.cos(a)*r,.17,Math.sin(a)*r-.05],[Math.cos(a)*r*5,1,Math.sin(a)*r*4-.6],.07+hash(i,9)*.13)}
   F.build(head);
+  /* eyeshine: a halo that carries through fog and dark */
+  const halo=canvasTex(64,64,g=>{const r=g.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,'rgba(235,255,140,.95)');r.addColorStop(.3,'rgba(190,255,60,.45)');r.addColorStop(1,'rgba(120,220,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
+  const glowM=new THREE.SpriteMaterial({map:halo,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false});
+  lurk.eyes=[-1,1].map(s=>{const e=new THREE.Sprite(glowM);e.position.set(.079*s,-.07,.2);head.add(e);e.scale.setScalar(.09);return e});
   /* four long limbs, each swinging from its own joint */
   for(const front of[true,false])for(const s of[-1,1]){
-    const p=new THREE.Group();p.position.set((front?.19:.12)*s,front?.78:.54,front?.14:-.32);lurk.g.add(p);const L=sculpt();
+    const p=new THREE.Group();p.position.set((front?.19:.12)*s,front?.78:.54,front?.14:-.32);inner.add(p);const L=sculpt();
     if(front){const el=[.2*s,-.26,-.14],wr=[.17*s,-.7,.24];L.tube([[0,0,0],el],[.052,.034],SKIN,10);L.ball(.045,SKIN,el);L.tube([el,[.2*s,-.48,.04],wr],[.038,.03,.02],SKIN,10);
       for(let j=0;j<6;j++)quill(L,[el[0],el[1]-j*.035,el[2]+j*.045],[s*.6,.55,-1],.17-j*.018);
       L.hand(wr,[s*.12,-.34,1],[1,0,-s*.1],{col:SKIN,len:.26,w:.027,claw:NAIL,spread:.24,curl:-.2})}
@@ -3116,69 +3170,238 @@ const lurk={g:new THREE.Group(),state:'wait',t:100,visits:0,age:0,limbs:[],head:
   }
   lurk.g.scale.setScalar(1.18);lurk.g.visible=false;lurk.g.rotation.order='YXZ';scene.add(lurk.g);
 }
-const LURK_FIRST=[0,110,80,60];
-function resetLurk(){lurk.state='wait';lurk.t=LURK_FIRST[level]||90;lurk.visits=0;lurk.g.visible=false}
+const LURK_FIRST=[0,100,75,60],NEAR=18,CHARGE_R=14,LEAP_R=10.5;
+const fxLurk={s:0,g:0,jolt:0,next:.5};
+function lurkReset(){Object.assign(lurk,{charge:0,grip:0,unseen:0,watched:0,stateT:0,age:0,seen:false,noticed:false,perch:null})}
+function resetLurk(){lurkReset();lurk.state='wait';lurk.t=LURK_FIRST[level]||90;lurk.visits=0;lurk.told=false;lurk.g.visible=false;lurkFx(0,true)}
 /* gone for a while; it comes back sooner every time */
-function lurkGone(extra=0){lurk.state='wait';lurk.t=Math.max(35,85-lurk.visits*10)+rnd(0,20)+extra;lurk.g.visible=false}
-function lurkFlee(msg,extra=0){if(lurk.state==='wait'||lurk.state==='flee')return;lurk.state='flee';lurk.t=3.5;lurk.extra=extra;toast(msg,4000);voice(900,1600,.6,.5*Math.max(.3,near(lurk.x,lurk.z,40)),[1800,3200],22)}
-function lurkSpawn(){
-  for(let i=0;i<200;i++){const a=rnd(0,TAU),r=rnd(48,70),x=me.x+Math.cos(a)*r,z=me.z+Math.sin(a)*r;
-    if(Math.hypot(x,z)>EDGE-5||Math.hypot(x,z)<CAMP+10||slope(x,z)>.6||nearSolids(x,z).some(t=>Math.hypot(t.x-x,t.z-z)<t.r+.8))continue;
-    lurk.x=x;lurk.z=z;lurk.state='stalk';lurk.age=0;lurk.stuck=0;lurk.seen=false;lurk.visits++;lurk.g.visible=true;
-    voice(260,90,1.4,.3,[500,1300],19);
-    toast(lurk.visits===1?'Something is hunting you. Keep moving, get to the fire, or make it regret it.':'The Wrongface has your scent again.',6000);return}
-  lurk.t=5;
+function lurkGone(extra=0){lurkReset();lurk.state='wait';lurk.t=Math.max(30,75-lurk.visits*9)+rnd(0,20)+extra;lurk.g.visible=false}
+const lurkSet=s=>{if(lurk.state!==s){lurk.state=s;lurk.stateT=0;if(s!=='perch')lurk.perch=null}};
+function lurkFlee(msg,extra=0){if(['wait','flee','leap','cling'].includes(lurk.state))return;lurk.extra=extra;lurk.charge=0;
+  if(lurk.perch)lurk.drop=lurk.y-H(lurk.x,lurk.z);else lurk.drop=0;
+  lurkSet('flee');if(msg)toast(msg,4000);voice(900,1600,.5,.4*Math.max(.3,near(lurk.x,lurk.z,40)),[1800,3200],22)}
+/* can the player actually see it: inside the view, with no trunk or rise in the way */
+const _fr=new THREE.Frustum(),_pm=new THREE.Matrix4(),_v=new THREE.Vector3();
+function lurkInView(){
+  if(!lurk.g.visible||debuff.blind)return false;
+  camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const c=camera.position,pts=[[lurk.x,lurk.y+.8,lurk.z],[lurk.x,lurk.y+1.3,lurk.z],[lurk.x,lurk.y+.4,lurk.z]];
+  return pts.some(([x,y,z])=>{
+    if(!_fr.containsPoint(_v.set(x,y,z)))return false;
+    const dx=x-c.x,dz=z-c.z,l=Math.hypot(dx,dz);if(l>55)return false;
+    for(let s=1;s<l-.6;s+=1){const px=c.x+dx*s/l,pz=c.z+dz*s/l,ry=c.y+(y-c.y)*s/l;if(H(px,pz)>ry)return false;
+      for(const o of nearSolids(px,pz)){if(o.low||o.r<.4||o===lurk.perch?.solid)continue;const u=clamp(((o.x-c.x)*dx+(o.z-c.z)*dz)/(l*l),0,1);
+        if(u>.03&&u<.95&&Math.hypot(c.x+dx*u-o.x,c.z+dz*u-o.z)<o.r*.85&&(o.tree||c.y+(y-c.y)*u<H(o.x,o.z)+1))return false}}
+    return true});
 }
-function lurkCatch(){
-  lurk.state='flee';lurk.t=3.5;lurk.extra=15;fling=null;
-  voice(1200,300,.8,.7,[900,2600],24);
-  let took='';if(st.basket.length){const m=st.basket.splice(Math.random()*st.basket.length|0,1)[0];took=' It snatches a mushroom from your basket.'}
-  toast('THE WRONGFACE IS ON YOU.'+took,6000);hurt(level===1?22:level===2?28:34);hud();
+const freeSpot=(x,z)=>Math.hypot(x,z)<EDGE-4&&Math.hypot(x,z)>CAMP+6&&slope(x,z)<.6&&!nearSolids(x,z).some(o=>Math.hypot(o.x-x,o.z-z)<o.r+.7);
+const inCone=(x,z)=>{const dx=x-me.x,dz=z-me.z;return(dx*-Math.sin(me.yaw)+dz*-Math.cos(me.yaw))/(Math.hypot(dx,dz)||1)};
+function lurkAppear(mode){
+  lurkReset();lurk.visits++;lurk.g.visible=true;lurk.state='x';
+  if(mode==='perch'){
+    const all=trees.filter(o=>{const d=Math.hypot(o.x-me.x,o.z-me.z);return d>19&&d<34&&Math.hypot(o.x,o.z)<EDGE-3});
+    const ahead=all.filter(o=>inCone(o.x,o.z)>.75),pool=ahead.length&&Math.random()<.65?ahead:all;
+    for(let i=0;i<40&&pool.length;i++){const o=pool[Math.random()*pool.length|0],a=Math.atan2(me.x-o.x,me.z-o.z)+rnd(-.35,.35),h=rnd(4.5,7.5),r=o.tr*.9;
+      const x=o.x+Math.sin(a)*r,z=o.z+Math.cos(a)*r;if(!clearLine(me.x,me.z,o.x+Math.sin(a)*(o.tr+.5),o.z+Math.cos(a)*(o.tr+.5)))continue;
+      lurkSet('perch');lurk.x=x;lurk.z=z;lurk.y=H(o.x,o.z)+h;lurk.perch={o,a,solid:(grid[cell(o.x,o.z)]||[]).find(s=>s.x===o.x&&s.z===o.z)};return true}
+    mode='walk';
+  }
+  for(let i=0;i<200;i++){const a=rnd(0,TAU),r=mode==='walk'?rnd(24,38):rnd(24,34),x=me.x+Math.sin(a)*r,z=me.z+Math.cos(a)*r;
+    if(!freeSpot(x,z)||(mode==='stalk'&&inCone(x,z)>.2)||(mode==='walk'&&i<120&&inCone(x,z)<.6))continue;
+    lurk.x=x;lurk.z=z;lurk.y=H(x,z);lurkSet(mode);lurk.heading=Math.atan2(me.x-x,me.z-z)+(Math.random()<.5?1:-1)*rnd(1.2,1.9);return true}
+  lurk.g.visible=false;lurk.state='wait';lurk.visits--;lurk.t=5;return false;
+}
+function lurkSpawn(){const r=Math.random();lurkAppear(r<.45?'perch':r<.75?'walk':'stalk')}
+function lurkLeap(){
+  if(level<2)return;
+  lurkSet('leap');lurk.from=[lurk.x,lurk.y,lurk.z];lurk.drop=0;
+  voice(1400,500,.7,.75,[900,2600],24);
+}
+function lurkLatch(){
+  if(level<2){lurkGone();return}
+  lurkSet('cling');lurk.grip=0;climbed=null;fling=null;hop=hopV=0;
+  stickId=null;lookId=null;move.x=move.y=0;runT=0;$('stick').style.display='none';for(const k in keys)keys[k]=0;
+  noiseHit(220,.35,.6,'lowpass');hurt(4);
+}
+const lurkWound=()=>level>1&&lurk.charge>=.999&&lurk.state!=='flee';
+/* weapons and the horn only scare it while it is not wound up; if it is, hitting it sets it off */
+function lurkHit(msg,extra){
+  if(!lurkWound()){lurkFlee(msg,extra);return}
+  toast('It does not even flinch.',3000);
+  if(!campSafe()&&Math.hypot(lurk.x-me.x,lurk.z-me.z)<=LEAP_R+4)lurkLeap();
+}
+function lurkShove(){
+  if(lurk.state!=='cling'||!playing||open())return;
+  lurk.grip+=.065;lurk.jolt=1;noiseHit(rnd(300,700),.05,.25,'lowpass');
+  if(lurk.grip>=1){
+    /* thrown clear: it lands a few metres ahead and runs */
+    const x=me.x-Math.sin(me.yaw)*2.5,z=me.z-Math.cos(me.yaw)*2.5;lurk.x=x;lurk.z=z;lurk.y=H(x,z);lurk.state='x';lurkSet('flee');lurk.extra=25;lurk.charge=0;lurk.drop=1;
+    toast('You tear it off and fling it away!',4000);voice(1100,300,.6,.6,[900,2200],20);
+  }
+}
+/* ---- posing ---- */
+const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+function aimHead(tx,ty,tz,roll){
+  lurk.g.updateMatrixWorld();lurk.head.getWorldPosition(_v);_c.set(tx-_v.x,ty-_v.y,tz-_v.z).normalize();
+  _a.crossVectors(UP,_c).normalize();_b.crossVectors(_c,_a);_q.setFromRotationMatrix(_m.makeBasis(_a,_b,_c));
+  _q.multiply(_q2.setFromAxisAngle(_b.set(0,0,1),roll||0));
+  lurk.head.quaternion.copy(_q2.copy(lurk.g.quaternion).multiply(lurk.rig.quaternion).invert().multiply(_q));
+}
+/* stance: 0 on all fours, 1 reared up and hunched */
+function lurkEyes(){const d=Math.hypot(lurk.x-camera.position.x,lurk.z-camera.position.z),s=lurk.state==='cling'?.075:clamp(d*.022,.09,.55);for(const e of lurk.eyes)e.scale.setScalar(s)}
+function lurkPose(stance,limb){
+  lurkEyes();
+  const a=stance*.92;lurk.rig.rotation.x=-a;lurk.rig.position.set(0,lurk.hip.y+stance*.25,lurk.hip.z);
+  for(const l of lurk.limbs){const r=limb(l);l.p.rotation.set(r+(l.front?a*1.15:a),0,0);l.p.scale.y=!l.front?1+stance*.48:1+stance*.1}
+}
+function lurkShow(dt,moved,speed){
+  const g=lurk.g,now=performance.now();
+  lurk.phase+=moved*(speed>5?2.1:4.2);
+  if(lurk.state==='perch'){
+    const n=lurk.perch.a;_b.set(Math.sin(n),0,Math.cos(n));_c.set(0,1,0);_a.crossVectors(_b,_c);
+    g.quaternion.setFromRotationMatrix(_m.makeBasis(_a,_b,_c));g.position.set(lurk.x,lurk.y-.3,lurk.z);
+    lurkPose(0,l=>0);for(const l of lurk.limbs)l.p.rotation.z=l.s*.28;
+    aimHead(camera.position.x,camera.position.y,camera.position.z,Math.sin(now/1700)*.18);return;
+  }
+  const upright=speed<5&&lurk.state!=='flee'&&lurk.state!=='leap';
+  g.rotation.set(0,lurk.heading,0);
+  let y=lurk.y;if(speed>5)y+=Math.abs(Math.sin(lurk.phase))*.22;else y+=Math.abs(Math.sin(lurk.phase))*.05;
+  g.position.set(lurk.x,y,lurk.z);
+  if(lurk.state==='leap')lurkPose(.25,l=>l.front?-1.5:1.1);
+  else if(upright)lurkPose(1,l=>Math.sin(lurk.phase+(l.s>0?0:Math.PI)+(l.front?Math.PI:0))*Math.min(.45,speed*.16));
+  else{lurkPose(0,l=>Math.sin(lurk.phase+(l.front?0:2.5)+l.s*.3)*.95);lurk.rig.rotation.x=Math.sin(lurk.phase+1)*.16}
+  if(lurk.state==='flee'||(lurk.state==='walk'&&!lurk.noticed))aimHead(lurk.x+Math.sin(lurk.heading)*9,y+1,lurk.z+Math.cos(lurk.heading)*9,Math.sin(now/900)*.2);
+  else aimHead(camera.position.x,camera.position.y,camera.position.z,Math.sin(now/1500)*.22);
+}
+/* on your chest: placed against the camera after the camera has moved */
+function lurkCling(){
+  if(lurk.state!=='cling'||!lurk.g.visible)return;
+  const now=performance.now(),j=lurk.jolt=(lurk.jolt||0)*.85,g=lurk.g;
+  camera.updateMatrixWorld();camera.getWorldDirection(_c);const fx=_c.clone();
+  g.rotation.set(-me.pitch*.8,Math.atan2(-fx.x,-fx.z)+Math.sin(now/90)*.05+Math.sin(now*.05)*j*.16,Math.sin(now/130)*.08);
+  lurkPose(.9,l=>l.front?-.75+Math.sin(now/70+l.s*2)*.3:.2+Math.sin(now/110+l.s)*.3);
+  for(const l of lurk.limbs)l.p.rotation.z=l.front?l.s*.45:l.s*.2;
+  aimHead(camera.position.x,camera.position.y,camera.position.z,Math.sin(now/120)*.3);
+  g.updateMatrixWorld();lurk.head.getWorldPosition(_v);
+  const up=_a.set(0,1,0).applyQuaternion(camera.quaternion),side=_b.set(1,0,0).applyQuaternion(camera.quaternion),
+    want=_c.copy(camera.position).addScaledVector(fx,.8+j*.22).addScaledVector(up,-.1+Math.sin(now/63)*.025).addScaledVector(side,Math.sin(now/47)*.03+Math.sin(now*.05)*j*.1);
+  g.position.add(want.sub(_v));lurk.x=me.x;lurk.z=me.z;lurk.y=H(me.x,me.z);
 }
 function lurkTick(dt){
   if(lurk.state==='wait'){if(!campSafe()&&!climbed&&(lurk.t-=dt)<=0)lurkSpawn();return}
-  const dx=me.x-lurk.x,dz=me.z-lurk.z,d=Math.hypot(dx,dz)||.01,ux=dx/d,uz=dz/d;
-  const facing=(-ux)*(-Math.sin(me.yaw))+(-uz)*(-Math.cos(me.yaw)); /* 1 when you look straight at it */
-  let speed=0,dirX=ux,dirZ=uz;
-  if(lurk.state==='flee'){speed=8;dirX=-ux;dirZ=-uz;if((lurk.t-=dt)<=0){lurkGone(lurk.extra||0);return}}
-  else{
-    lurk.age+=dt;
-    if(lurk.state!=='balk'&&campSafe()){lurk.state='balk';lurk.t=7;toast('It will not come into the firelight. It is waiting.',4000)}
-    else if(lurk.state!=='balk'&&climbed){lurk.state='balk';lurk.t=10}
-    if(lurk.state==='balk'){
-      if((lurk.t-=dt)<=0){lurkGone();return}
-      if(!campSafe()&&!climbed)lurk.state='stalk';
-      else{const hold=campSafe()?CAMP+3:2.6,fromCamp=Math.hypot(lurk.x,lurk.z);
-        if(campSafe()&&fromCamp<hold){speed=4;dirX=lurk.x/(fromCamp||1);dirZ=lurk.z/(fromCamp||1)}
-        else if(d>9&&(!campSafe()||fromCamp>hold+2))speed=2.5;else{speed=1.2;dirX=-uz;dirZ=ux}}
-    }else{
-      if(lurk.state==='stalk'&&d<13){lurk.state='rush';voice(500,1100,.7,.5,[1100,2400],26)}
-      else if(lurk.state==='rush'&&d>24)lurk.state='stalk';
-      /* creeps at first, bolder the longer it follows; hesitates when watched from afar */
-      speed=lurk.state==='rush'?4.5:(2+Math.min(1.5,lurk.age/60))*(facing>.8?.45:1);
-      if(st.fx.repel)speed*=.55;
-      if(d<1.35&&!climbed){lurkCatch();return}
-      if(lurk.age>150){lurkGone();toast('The clicking fades away. For now.',3000);return}
-    }
+  if(lurk.state==='cling'){
+    lurk.grip=Math.max(0,lurk.grip-dt*.17);
+    hurt(dt*(level===2?5:7));if(st.hp<=0){lurk.g.visible=false;lurk.state='wait';lurk.t=999}
+    if((lurk.click-=dt)<=0){lurk.click=rnd(.25,.5);voice(rnd(500,900),rnd(250,500),.18,.3,[900,2400],30)}
+    return;
   }
-  const step_=speed*dt;let x=lurk.x+dirX*step_,z=lurk.z+dirZ*step_;
-  for(const t of nearSolids(x,z)){const ox=x-t.x,oz=z-t.z,l=Math.hypot(ox,oz),m=t.r+.35;if(l<m&&l>0){x=t.x+ox/l*m;z=t.z+oz/l*m;const side=(ox*dirZ-oz*dirX)>0?-1:1;x+=-dirZ*side*step_*.7;z+=dirX*side*step_*.7}}
-  const r=Math.hypot(x,z);if(r>EDGE-2){x*=(EDGE-2)/r;z*=(EDGE-2)/r}
-  const moved=Math.hypot(x-lurk.x,z-lurk.z);lurk.x=x;lurk.z=z;
-  /* wedged behind something: scramble past it */
-  if((lurk.stuck+=dt)>2.5){if((lurk.state==='stalk'||lurk.state==='rush')&&Math.hypot(x-lurk.bx,z-lurk.bz)<1.2&&d>6){lurk.x+=ux*4;lurk.z+=uz*4}lurk.stuck=0;lurk.bx=x;lurk.bz=z}
-  lurk.phase+=moved*4.2;
-  lurk.g.position.set(lurk.x,H(lurk.x,lurk.z)+Math.abs(Math.sin(lurk.phase))*.05,lurk.z);
-  lurk.g.rotation.y=Math.atan2(dirX,dirZ);
-  for(const l of lurk.limbs)l.p.rotation.x=Math.sin(lurk.phase+(l.front===(l.s>0)?0:Math.PI))*Math.min(.55,speed*.16);
-  lurk.head.rotation.z=Math.sin(performance.now()/900)*.25+(Math.random()<dt*.7?rnd(-.6,.6):0);
-  lurk.head.rotation.y=Math.atan2(ux,uz)-Math.atan2(dirX,dirZ)>0?.15:-.15;
-  /* teeth clicking, faster as it closes; a heartbeat when it is near */
-  const k=near(lurk.x,lurk.z,55);
-  if(lurk.state!=='flee'&&(lurk.click-=dt)<=0){lurk.click=clamp(d/22,.16,2.2)*rnd(.8,1.3);for(let i=0;i<3;i++)noiseHit(rnd(2100,2900),.018,.42*Math.max(.12,k),'bandpass',9,i*rnd(.045,.07))}
-  if(d<22&&lurk.state!=='flee'&&(lurk.beat-=dt)<=0){lurk.beat=.35+d/30;const v=.3*(1-d/24);tone(62,40,.14,'sine',v);setTimeout(()=>tone(54,36,.12,'sine',v*.7),150)}
+  if(lurk.state==='leap'){
+    const k=Math.min(1,(lurk.stateT+=dt)/.7),[ax,ay,az]=lurk.from,tx=me.x-Math.sin(me.yaw)*.5,tz=me.z-Math.cos(me.yaw)*.5,ty=me.y-1;
+    lurk.x=ax+(tx-ax)*k;lurk.z=az+(tz-az)*k;lurk.y=ay+(ty-ay)*k+Math.sin(k*Math.PI)*2.4;lurk.heading=Math.atan2(me.x-ax,me.z-az);
+    lurkShow(dt,0,9);if(k>=1)lurkLatch();return;
+  }
+  lurk.stateT+=dt;lurk.age+=dt;
+  const dx=me.x-lurk.x,dz=me.z-lurk.z,d=Math.hypot(dx,dz)||.01,ux=dx/d,uz=dz/d,toMe=Math.atan2(ux,uz);
+  const seen=lurkInView(),safe=campSafe();lurk.seen=seen;
+  lurk.unseen=seen?0:lurk.unseen+dt;
+  /* charge: builds while it stares at you unobserved, bleeds off (half as fast) while you stare back */
+  if(lurk.state!=='flee'){
+    const rate=(level===1?.8:level===3?1.2:1)*(st.fx.repel?.55:1)/9;
+    if(safe)lurk.charge-=dt/12;
+    else if(seen){if(d<=NEAR&&lurk.charge<1)lurk.charge-=dt/18}
+    else if(d<=CHARGE_R&&lurk.unseen>.3&&lurk.state!=='walk')lurk.charge+=dt*rate;
+    else if(d>24)lurk.charge-=dt/30;
+    lurk.charge=clamp(lurk.charge,0,1);
+  }
+  let speed=0,go=toMe;
+  switch(lurk.state){
+    case'perch':
+      if(seen&&d>NEAR){if((lurk.watched+=dt)>4){lurkFlee('It drops from the trunk and is gone on all fours.',0);return}}
+      else if(!seen&&(lurk.unseen>(lurk.watched>0?1.5:9))&&lurk.stateT>5){lurk.y=H(lurk.x,lurk.z);lurkSet('stalk')}
+      break;
+    case'walk':
+      if(seen){lurk.watched+=dt;if(!lurk.noticed&&(lurk.watched>1.8||d<NEAR)){lurk.noticed=true}}
+      if(seen&&lurk.noticed){if(d>NEAR){lurkFlee('It sees you looking. It drops to all fours and bolts.',0);return}lurkSet('freeze')}
+      else if(d<10){lurk.noticed=true;lurkSet('stalk')}
+      else if(lurk.stateT>14&&lurk.unseen>2)lurkSet('stalk');
+      else{speed=1.25;go=lurk.heading}
+      break;
+    case'stalk':
+      lurk.noticed=true;
+      if(seen){if(d>NEAR){lurkFlee(null,0);return}lurkSet('freeze');break}
+      if(lurk.unseen<.25)break;
+      if(safe){if(d<20){speed=2;go=toMe+Math.PI}break}
+      {const want=level===1?12.5:lurk.charge>=1?LEAP_R-2.5:9;
+        if(d>22)speed=level===1?4.3:7;else if(d>want+1)speed=4.3;else if(d<(level===1?10:5)){speed=3;go=toMe+Math.PI}}
+      break;
+    case'freeze':
+      /* pinned by your gaze */
+      if(seen){if(d>NEAR+3){lurkFlee(null,0);return}}
+      else if(lurk.unseen>.45){if(lurk.charge<1&&Math.random()<(lurk.charge<.3?.5:.2)){lurkFlee(null,0);return}lurkSet('stalk')}
+      break;
+    case'flee':
+      speed=8.5;go=toMe+Math.PI;
+      if(lurk.drop>0){lurk.drop=Math.max(0,lurk.drop-dt*16);speed=3}
+      if(lurk.stateT>3.5){lurkGone(lurk.extra||0);return}
+  }
+  /* once it is wound up, the moment you lay eyes on it from within range, it springs */
+  if(level>1&&lurk.charge>=1&&seen&&d<=LEAP_R&&!safe&&lurk.state!=='flee'){if(lurk.state==='perch'){lurkLeap();return}if((lurk.ready=(lurk.ready||0)+dt)>.3){lurk.ready=0;lurkLeap();return}}else lurk.ready=0;
+  if(level===1&&lurk.charge>=1&&(lurk.full=(lurk.full||0)+dt)>8){lurk.full=0;lurkFlee(null,0);return}
+  if(lurk.state!=='flee'&&lurk.age>100&&lurk.unseen>4&&lurk.charge<.5){lurkGone();return}
+  let moved=0;
+  if(speed&&lurk.state!=='perch'){
+    let hx=Math.sin(go),hz=Math.cos(go);const s_=speed*dt;let x=lurk.x+hx*s_,z=lurk.z+hz*s_;
+    for(const o of nearSolids(x,z)){const ox=x-o.x,oz=z-o.z,l=Math.hypot(ox,oz),m=o.r+.35;if(l<m&&l>0){x=o.x+ox/l*m;z=o.z+oz/l*m;const side=(ox*hz-oz*hx)>0?-1:1;x+=-hz*side*s_*.7;z+=hx*side*s_*.7}}
+    const r=Math.hypot(x,z);if(r>EDGE-2){x*=(EDGE-2)/r;z*=(EDGE-2)/r;if(lurk.state==='walk')lurk.heading+=Math.PI*.7}
+    moved=Math.hypot(x-lurk.x,z-lurk.z);if(moved>.001&&lurk.state!=='walk')lurk.heading=Math.atan2(x-lurk.x,z-lurk.z);lurk.x=x;lurk.z=z;
+  }else if(lurk.state!=='perch')lurk.heading=toMe;
+  if(lurk.state!=='perch'){const gy=H(lurk.x,lurk.z);lurk.y=gy+(lurk.drop>0?lurk.drop:0)}
+  lurkShow(dt,moved,speed);
+  if(speed&&lurk.state!=='flee'&&(lurk.click-=dt)<=0){lurk.click=rnd(1.2,2.6);const k=near(lurk.x,lurk.z,30);if(k>.05)for(let i=0;i<3;i++)noiseHit(rnd(2100,2900),.018,.3*k,'bandpass',9,i*rnd(.045,.07))}
 }
-const dreadNow=()=>lurk.g.visible&&(lurk.state==='stalk'||lurk.state==='rush')?clamp(1-Math.hypot(lurk.x-me.x,lurk.z-me.z)/30,0,1):0;
+/* ---- what it does to your eyes ---- */
+const tvC=$('tv'),tvX=tvC.getContext('2d'),noiseC=document.createElement('canvas');noiseC.width=512;noiseC.height=320;
+{const g=noiseC.getContext('2d'),im=g.createImageData(512,320);for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}g.putImageData(im,0,0)}
+function lurkFx(dt,off){
+  const f=fxLurk,w=$('world');
+  const on=!off&&playing&&!open()&&!document.body.classList.contains('menu');
+  const present=on&&lurk.g.visible&&!['wait','flee','cling','leap'].includes(lurk.state);
+  const c=present&&!lurk.seen&&lurk.unseen>.15&&Math.hypot(lurk.x-me.x,lurk.z-me.z)<=22?lurk.charge:0;
+  const S=c<=0?0:c<.5?c*.45:.225+(c-.5)*.2,G=Math.max(0,(c-.5)*2),ease=Math.min(1,(off?99:dt*5));
+  f.s+=(S-f.s)*ease;f.g+=(G-f.g)*ease;
+  if(c>.12&&!lurk.told){lurk.told=true;toast('Your eyes are fizzing. Something close is staring at you.',5000)}
+  $('grip').style.display=on&&lurk.state==='cling'?'block':'none';
+  if(lurk.state==='cling')$('gripBar').style.width=clamp(lurk.grip*100,0,100)+'%';
+  const clear=()=>{if(w.style.transform){w.style.transform='';w.style.filter=''}};
+  if(!on||f.s<.008){tvC.style.display='none';clear();return}
+  tvC.style.display='block';
+  const W=tvC.width,h=tvC.height,calm=cfg.calm;
+  tvX.clearRect(0,0,W,h);
+  tvX.globalAlpha=f.s*(calm?.6:1);tvX.drawImage(noiseC,-(Math.random()*(512-W)|0),-(Math.random()*(320-h)|0));
+  if(f.g>.02){
+    f.next-=dt;if(f.next<=0){f.next=rnd(.35,1.4)*(1.6-f.g);f.jolt=rnd(.08,.25);f.kick=[rnd(-1,1),rnd(-1,1),rnd(-1,1)];noiseHit(rnd(3000,6000),.06,.1*f.g,'bandpass',4)}
+    f.jolt-=dt;const hit=f.jolt>0&&!calm;
+    if(!calm){
+      /* torn scanlines: slices of the picture slid sideways */
+      const src=renderer.domElement,sw=src.width,sh=src.height,n=Math.round((hit?9:2)*f.g);
+      tvX.globalAlpha=.92;
+      for(let i=0;i<n;i++){const y=Math.random()*h|0,bh=2+(Math.random()*(hit?16:5)|0),off_=rnd(-1,1)*f.g*(hit?34:10);tvX.drawImage(src,0,y/h*sh,sw,bh/h*sh,off_,y,W,bh);
+        tvX.globalAlpha=.16;tvX.fillStyle=i%2?'#ff2a6a':'#2ae0ff';tvX.fillRect(0,y,W,1);tvX.globalAlpha=.92}
+    }
+    const roll=(performance.now()/1000*.45%1)*(h+40)-40;tvX.globalAlpha=.16*f.g;tvX.fillStyle='#000';tvX.fillRect(0,roll,W,26);tvX.fillStyle='#fff';tvX.fillRect(0,roll+26,W,3);
+    tvX.globalAlpha=.2*f.g;tvX.fillStyle='#000';for(let y=0;y<h;y+=3)tvX.fillRect(0,y,W,1);
+    if(hit){const[a,b,c_]=f.kick;w.style.transform=`translate(${a*f.g*1.2}%,${b*f.g*3}%) skewX(${c_*f.g*3}deg) scale(1.07)`;w.style.filter=`hue-rotate(${c_*35*f.g}deg) saturate(${1+f.g*.8}) contrast(${1+f.g*.25})`}else clear();
+  }else clear();
+  tvX.globalAlpha=1;
+}
+/* struggling: taps on a touch screen, either mouse button on a desktop */
+{let touched=0,block=0;const held_=()=>lurk.state==='cling'&&playing&&!open();
+  const eat_=e=>{e.preventDefault();e.stopPropagation();block=performance.now()+450};
+  addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;touched=performance.now();if(held_()){eat_(e);lurkShove()}},true);
+  addEventListener('mousedown',e=>{if(performance.now()-touched<800||(e.button!==0&&e.button!==2))return;if(held_()){eat_(e);lurkShove()}},true);
+  for(const ev of['click','pointerup','contextmenu'])addEventListener(ev,e=>{if(performance.now()<block||held_()){e.preventDefault();e.stopPropagation()}},true);
+}
 
 function boot(data){if(data&&data.st){Object.assign(st,data.st);begun=true}buildWorld(st.level||1);snapshot();hud();openMenu();requestAnimationFrame(frame)}
 window.claude?.hot?.snapshot(()=>({st:{...st,basket:st.basket.map(({obj,...m})=>m)}}));
