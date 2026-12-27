@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>How to Shroom</title>
 <meta name="claude:search" content="A goofy first-person 3D mushroom foraging game prototype in a hilly European forest. Pick up mushrooms, inspect them in 3D, identify them with an encyclopaedia called the mycobiary, then sell or eat them. Keyboard, mouse and touch controls.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
 html,body{height:100%;overflow:hidden;background:#3a4a45;font-family:'Trebuchet MS',system-ui,sans-serif;color:#2b2118}
 #grain{position:fixed;inset:0;overflow:hidden;pointer-events:none}#grain i{position:absolute;left:-192px;top:-192px;right:-192px;bottom:-192px;opacity:var(--g,.15);background-size:192px 192px;animation:grain .48s steps(1) infinite}@keyframes grain{0%{transform:translate(0,0)}12%{transform:translate(71px,-113px)}25%{transform:translate(-137px,43px)}37%{transform:translate(23px,149px)}50%{transform:translate(-89px,-61px)}62%{transform:translate(163px,87px)}75%{transform:translate(-31px,-171px)}87%{transform:translate(117px,19px)}}
+html.inset{background:#000}html.inset body{position:fixed;top:0;bottom:0;left:var(--sl);right:var(--sr);width:auto;transform:translateZ(0)}
+#safeProbe{position:fixed;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#safeSet{display:none}body.touch #safeSet{display:block}
 canvas#world{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .chip{background:#fff6dd;border:3px solid #2b2118;border-radius:12px;padding:4px 9px;font-weight:700;font-size:13px}
 button,select{font-family:inherit;font-size:13px;font-weight:700;color:#2b2118;border:3px solid #2b2118;border-radius:10px;padding:6px 10px;background:#ffd24a;cursor:pointer}
@@ -160,6 +163,7 @@ body.mp #setLevel.guest{display:none}
 <div class="row"><button id="mpLeave" class="alt">Leave</button></div></div>
 <p>Voice chat <select id="mpVoice" autocomplete="off"><option value="off">Off</option><option value="ptt">Push to talk (V)</option><option value="vad">Voice activated</option></select> <button class="alt micAsk" style="display:none">Allow microphone</button></p>
 <p id="mpMsg"></p>
+<div class="vcStat" style="white-space:pre-line;font-size:12px;opacity:.8"></div>
 <p style="font-size:12px">Up to 4 players. The host's device runs the forest, so the host should keep the game on screen. Money and car parts are shared; baskets are your own. Voice carries about 30 m. Headphones help.</p>
 </div></div>
 
@@ -212,6 +216,10 @@ body.mp #setLevel.guest{display:none}
 <div class="row head"><h2>⚙️ Settings</h2><button class="alt" id="setClose">Close</button></div>
 <div class="row"><button id="setFull">Toggle fullscreen</button></div>
 <div class="row" id="gameRow"><button id="setLevel" class="alt">Restart level</button><button id="setNew" class="alt">New game</button><button id="setMenu" class="alt">Main menu</button></div>
+<div id="safeSet"><h3>Screen edges</h3>
+<p><b>Left margin</b> <span id="safeLOut"></span></p><input type="range" id="safeL" min="0" max="100" step="2" style="width:100%">
+<p><b>Right margin</b> <span id="safeROut"></span></p><input type="range" id="safeR" min="0" max="100" step="2" style="width:100%">
+<div class="row"><button class="alt" id="safeAuto">Match automatically</button> <span id="safeMode"></span></div></div>
 <h3>Graphics</h3>
 <p><b>Render resolution</b> <span id="resOut"></span></p><input type="range" id="setRes" min="30" max="100" step="5" style="width:100%">
 <p><b>Film grain</b> <span id="grainOut"></span></p><input type="range" id="setGrain" min="0" max="100" step="10" style="width:100%">
@@ -221,6 +229,7 @@ body.mp #setLevel.guest{display:none}
 <div class="row"><label><input type="checkbox" id="setCalm"> Gentle screen effects (no tearing or jolts)</label></div>
 <h3>Controls and sound</h3>
 <p>Voice chat (multiplayer) <select id="vcMode" autocomplete="off"><option value="off">Off</option><option value="ptt">Push to talk (V)</option><option value="vad">Voice activated</option></select> <button class="alt micAsk" style="display:none">Allow microphone</button></p>
+<div class="vcStat" style="white-space:pre-line;font-size:12px;opacity:.8"></div>
 <div id="vcThrRow" style="display:none"><p><b>Microphone trigger level</b></p><div style="height:6px;background:#0003;border-radius:3px"><div id="vcMeter" style="height:100%;width:0;background:#4f9d3a;border-radius:3px"></div></div><input type="range" id="vcThr" min="0.03" max="0.8" step="0.01" style="width:100%"></div>
 <p><b>Look sensitivity</b> <span id="senOut"></span></p><input type="range" id="setSen" min="0.4" max="2.5" step="0.1" style="width:100%">
 <p><b>Atmosphere volume</b> <span id="ambOut"></span></p><input type="range" id="setAmb" min="0" max="1.5" step="0.1" style="width:100%">
@@ -918,8 +927,34 @@ const sharpness=()=>Math.min(devicePixelRatio,1.5)*resPct/100;
 renderer.setPixelRatio(sharpness());
 const scene=new THREE.Scene(),SKY='#4a5d55';scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,10,VIEW);
 const camera=new THREE.PerspectiveCamera(70,1,.04,110);camera.rotation.order='YXZ';
-function resize(){renderer.setSize(innerWidth,innerHeight,false);{const k=Math.max(1.1,1/renderer.getPixelRatio())*2;rimMat.uniforms.uPx.value.set(k/innerWidth,k/innerHeight)}TORCH.uRes.value.set(renderer.domElement.width,renderer.domElement.height);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+/* side margins: automatic (mirror whatever the camera takes) or set by hand */
+let safeMan=null,safeL=0,safeR=0;try{safeMan=JSON.parse(localStorage.getItem('shroomSafe'))}catch(_){}
+const safeProbe=document.createElement('div');safeProbe.id='safeProbe';document.documentElement.appendChild(safeProbe);
+const turned=()=>{const a=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:window.orientation||0;return(a+360)%360};
+function safeFind(){
+  if(!matchMedia('(pointer:coarse)').matches||innerWidth<innerHeight)return[0,0];
+  const c=getComputedStyle(safeProbe),el=parseFloat(c.paddingLeft)||0,er=parseFloat(c.paddingRight)||0;
+  if(el||er){const m=Math.round(Math.max(el,er));return[m,m]}
+  /* the browser kept the camera strip for itself: give the other side the same */
+  const gap=Math.round(screen.width-innerWidth),a=turned();
+  if(window===top&&screen.width>screen.height&&gap>12&&gap<=90){if(a===90)return[0,gap];if(a===270)return[gap,0]}
+  return[0,0];
+}
+function safeApply(){
+  if(safeMan){const flip=(turned()-safeMan.a+360)%360===180;safeL=flip?safeMan.r:safeMan.l;safeR=flip?safeMan.l:safeMan.r}
+  else [safeL,safeR]=safeFind();
+  if(innerWidth<innerHeight)safeL=safeR=0;
+  const h=document.documentElement;h.classList.toggle('inset',!!(safeL||safeR));h.style.setProperty('--sl',safeL+'px');h.style.setProperty('--sr',safeR+'px');
+  $('safeL').value=safeL;$('safeR').value=safeR;$('safeLOut').textContent=safeL+' px';$('safeROut').textContent=safeR+' px';$('safeMode').textContent=safeMan?'Set by hand':'Automatic';
+}
+function safeSetHand(){safeMan={l:+$('safeL').value,r:+$('safeR').value,a:turned()};try{localStorage.setItem('shroomSafe',JSON.stringify(safeMan))}catch(_){}resize()}
+$('safeL').oninput=$('safeR').oninput=safeSetHand;
+$('safeAuto').onclick=()=>{safeMan=null;try{localStorage.removeItem('shroomSafe')}catch(_){}resize()};
+function resize(){safeApply();const W=document.body.clientWidth||innerWidth,H=document.body.clientHeight||innerHeight;renderer.setSize(W,H,false);{const k=Math.max(1.1,1/renderer.getPixelRatio())*2;rimMat.uniforms.uPx.value.set(k/W,k/H)}TORCH.uRes.value.set(renderer.domElement.width,renderer.domElement.height);camera.aspect=W/H;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
+/* turning the phone right round does not always count as a resize */
+const reseat=()=>{resize();setTimeout(resize,350)};
+if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',reseat);else addEventListener('orientationchange',reseat);
 const hemi=new THREE.HemisphereLight('#c5d6cf','#2e2a1c',.85);scene.add(hemi);
 const sun=new THREE.DirectionalLight('#ffe2a8',.42);sun.position.set(6,12,3);scene.add(sun);
 
@@ -3018,8 +3053,8 @@ function look(dx,dy){const k=.004*cfg.sen;me.yaw-=dx*k;me.pitch=clamp(me.pitch-d
 cv.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button===0&&document.pointerLockElement===cv&&!open())primaryDown();
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  if(e.pointerType==='touch'&&e.clientX<innerWidth/2&&stickId===null){
-    stickId=e.pointerId;sx=e.clientX;sy=e.clientY;const s=$('stick');s.style.display='block';s.style.left=sx-50+'px';s.style.top=sy-50+'px';$('knob').style.transform='';
+  if(e.pointerType==='touch'&&e.clientX<safeL+document.body.clientWidth/2&&stickId===null){
+    stickId=e.pointerId;sx=e.clientX;sy=e.clientY;const s=$('stick');s.style.display='block';s.style.left=sx-50-safeL+'px';s.style.top=sy-50+'px';$('knob').style.transform='';
   }else{lookId=e.pointerId;lx=e.clientX;ly=e.clientY;
     if(e.pointerType==='mouse'){try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(_){}}}
 });
@@ -4304,18 +4339,19 @@ function voiceStop(){
   for(const k in voice_.peers)voiceDrop(+k);
   if(voice_.stream){voice_.stream.getTracks().forEach(t=>t.stop());voice_.track.stop();$('micNote').style.display='none';voice_.stream=voice_.track=voice_.an=null}
 }
-function voiceDrop(id){const v=voice_.peers[id];if(!v)return;delete voice_.peers[id];try{v.pc.close()}catch(e){}if(v.el)v.el.srcObject=null;if(v.gain){v.src.disconnect();v.gain.disconnect()}}
+function voiceDrop(id){const v=voice_.peers[id];if(!v)return;delete voice_.peers[id];try{v.pc.close()}catch(e){}if(v.el){v.el.srcObject=null;v.el.remove()}if(v.gain){v.src.disconnect();v.gain.disconnect()}}
 const vsend=(to,d)=>{if(MP.host)rawSend(MP.links[to],{t:'vsig',from:MP.id,d});else rawSend(MP.links[0],{t:'vsig',to,d})};
 function voicePeer(id){
   voiceDrop(id);
   const pc=new RTCPeerConnection(STUN),v=voice_.peers[id]={pc,born:performance.now(),el:null,gain:null};
   if(voice_.track)pc.addTrack(voice_.track,new MediaStream([voice_.track]));else pc.addTransceiver('audio',{direction:'recvonly'});
   pc.ontrack=e=>{
-    const s=e.streams[0]||new MediaStream([e.track]);v.stream=s;
-    v.el=new Audio();v.el.muted=true;v.el.srcObject=s;v.el.play().catch(()=>{});
-    v.src=ac.createMediaStreamSource(s);v.gain=ac.createGain();v.gain.gain.value=0;
-    v.pan=ac.createStereoPanner?ac.createStereoPanner():null;
-    if(v.pan){v.src.connect(v.pan);v.pan.connect(v.gain)}else v.src.connect(v.gain);v.gain.connect(ac.destination);
+    const st=e.streams[0]||new MediaStream([e.track]);v.stream=st;
+    if(v.el)v.el.remove();
+    v.el=document.createElement('audio');v.el.autoplay=true;v.el.setAttribute('playsinline','');v.el.srcObject=st;document.documentElement.appendChild(v.el);
+    if(ELVOL)v.el.volume=0;
+    else{v.el.muted=true;v.src=ac.createMediaStreamSource(st);v.gain=ac.createGain();v.gain.gain.value=0;v.src.connect(v.gain);v.gain.connect(ac.destination)}
+    v.el.play().catch(()=>{});
   };
   return v;
 }
@@ -4346,14 +4382,40 @@ function voiceFrame(dt){
   for(const k in MP.players){const id=+k,p=MP.players[k];if(id===MP.id)continue;const v=voice_.peers[id];
     if(!p.v){if(v)voiceDrop(id);continue}
     if(MP.id<id&&(!v||(v.pc.connectionState!=='connected'&&performance.now()-v.born>15000)))voiceCall(id);
-    if(v&&v.gain){
+    if(v&&v.el){
       /* the further away, the quieter */
-      const dx=p.x-me.x,dz=p.z-me.z,d=Math.hypot(dx,dz)||.01,k_=clamp(1-(d-VNEAR)/(VFAR-VNEAR),0,1);
-      v.gain.gain.setTargetAtTime(k_*k_*1.4,ac.currentTime,.08);
-      if(v.pan)v.pan.pan.setTargetAtTime(clamp((dx*Math.cos(me.yaw)-dz*Math.sin(me.yaw))/d,-1,1)*Math.min(.8,d/6),ac.currentTime,.08);
+      const d=Math.hypot(p.x-me.x,p.z-me.z),k_=clamp(1-(d-VNEAR)/(VFAR-VNEAR),0,1);v.vol=k_*k_;
+      if(v.gain)v.gain.gain.setTargetAtTime(v.vol*1.4,ac.currentTime,.08);else v.el.volume=v.vol;
+      if(v.el.paused&&(v.retry=(v.retry||0)+dt)>1){v.retry=0;v.el.play().catch(()=>{})}
     }
   }
 }
+/* iPhones ignore an audio element's volume, so only they still go through the mixer */
+const ELVOL=(()=>{const a=new Audio();a.volume=.5;return a.volume===.5})();
+for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>{for(const k in voice_.peers){const el=voice_.peers[k].el;if(el&&el.paused)el.play().catch(()=>{})}},true);
+/* plain-words status of each link, for finding out where sound gets lost */
+let micPeak=0;
+async function voiceStatus(){
+  const out=[...document.querySelectorAll('.vcStat')];if(!out.length||!(shown('settings')||shown('mp')))return;
+  const L=[];
+  if(voice_.mode!=='off'){
+    micPeak=Math.max(voice_.level,micPeak*.6);
+    L.push('Your microphone: '+(!voice_.track?'not allowed or not found':micPeak>.08?'picking up sound':'silent'));
+  }
+  for(const k in MP.players){const id=+k,p=MP.players[k];if(id===MP.id)continue;const v=voice_.peers[id];let t;
+    if(voice_.mode==='off')t=p.v?'their voice chat is on, yours is off':'voice chat off';
+    else if(!p.v)t='their voice chat is off';
+    else if(!v)t='not linked yet';
+    else if(v.pc.connectionState!=='connected')t='link '+v.pc.connectionState;
+    else{let bytes=0,lv=0;try{(await v.pc.getStats()).forEach(r=>{if(r.type==='inbound-rtp'){bytes+=r.bytesReceived||0;lv=Math.max(lv,r.audioLevel||0)}})}catch(_){}
+      v.peak=Math.max(lv,(v.peak||0)*.6);
+      t='linked, '+(bytes===(v.bytes||0)?'no audio arriving':v.peak>.01?'their voice is arriving':'audio arriving but silent');v.bytes=bytes;
+      if(!v.el)t+=', no incoming track';else if(v.el.paused)t+=', playback blocked (tap the screen)';else t+=', volume '+Math.round((v.vol||0)*100)+'%'}
+    L.push(p.name+': '+t);
+  }
+  for(const o of out)o.textContent=L.join('\n');
+}
+setInterval(voiceStatus,1000);
 
 /* ---- the buttons ---- */
 $('bMulti').onclick=()=>{panel('mp');lobbyUI();mpSay(blocked()?'This page does not allow player-to-player connections. Use the web-hosted copy of the game to play together.':'')};
@@ -4887,7 +4949,7 @@ function draggable(el,what){
     if(e.button>0)return;const x0=e.clientX,y0=e.clientY;let ghost=null;dragged=false;
     const move_=ev=>{if(ev.pointerId!==e.pointerId)return;
       if(!ghost&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>7){ghost=document.createElement('div');ghost.className='ghost';ghost.textContent=el.dataset.icon||el.childNodes[1]?.textContent||'🍄';document.body.appendChild(ghost)}
-      if(ghost){ghost.style.left=ev.clientX+'px';ghost.style.top=ev.clientY+'px';ev.preventDefault()}};
+      if(ghost){ghost.style.left=ev.clientX-safeL+'px';ghost.style.top=ev.clientY+'px';ev.preventDefault()}};
     const up_=ev=>{if(ev.pointerId!==e.pointerId)return;removeEventListener('pointermove',move_);removeEventListener('pointerup',up_);removeEventListener('pointercancel',up_);
       if(!ghost)return;ghost.remove();dragged=true;setTimeout(()=>dragged=false,60);if(ev.type==='pointercancel')return;
       const hit=document.elementFromPoint(ev.clientX,ev.clientY),slot=hit&&hit.closest('[data-slot]');
