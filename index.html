@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>How to Shroom</title>
-<meta name="claude:search" content="A goofy first-person 3D mushroom foraging game prototype in a hilly European forest. Pick up mushrooms, inspect them in 3D, identify them with an encyclopaedia called the mycobiary, then sell or eat them. Keyboard, mouse and touch controls.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
 html,body{height:100%;overflow:hidden;background:#3a4a45;font-family:'Trebuchet MS',system-ui,sans-serif;color:#2b2118}
@@ -3783,7 +3782,7 @@ function sigsClose(){for(const o of MP.sigs)o.close();MP.sigs=[]}
 function sigsOpen(id,on){sigsClose();MP.sigId=id;MP.sigMsg=on;MP.sigs=SIG_BACKENDS.map(b=>sigOpen(b,id,on));MP.sigs.forEach(o=>o.onstate=lobbyUI)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!MP.host||MP.phase==='off')return;
   MP.sigs=MP.sigs.map((o,i)=>{if(!o.dead)return o;const n=sigOpen(SIG_BACKENDS[i],MP.sigId,MP.sigMsg);n.onstate=lobbyUI;return n})});
-const blocked=()=>!window.RTCPeerConnection||/claude/i.test(location.hostname);
+const blocked=()=>!window.RTCPeerConnection;
 function audioWake(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(_){}}
 function mpHost(){
   if(blocked())return mpSay('Multiplayer cannot connect from this page. Open the web-hosted copy of the game instead.');
@@ -4993,8 +4992,7 @@ function drawInv(){
 }
 
 function boot(data){if(data&&data.st){Object.assign(st,data.st);begun=true}buildWorld(st.level||1);snapshot();hud();openMenu();requestAnimationFrame(frame)}
-window.claude?.hot?.snapshot(()=>({st:{...st,basket:st.basket.map(({obj,...m})=>m)}}));
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+boot({});
 </script>
 </body>
 </html>
